@@ -32,6 +32,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Button
+import androidx.compose.runtime.LaunchedEffect
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions
+import com.google.mlkit.vision.digitalink.recognition.Ink
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +74,72 @@ fun ExamScreen(modifier: Modifier = Modifier) {
     val strokes = remember { mutableStateListOf<List<DrawPoint>>() }
     var message by remember { mutableStateOf("請在畫布塗鴉，再按「辨識」") }
 
+    // 題目的英文名稱，用來比對答案
+    var target by remember { mutableStateOf("") }
+
+    // 塗鴉辨識模型
+    val model = remember {
+        DigitalInkRecognitionModel.builder(
+            DigitalInkRecognitionModelIdentifier.fromLanguageTag("zxx-Zsym-x-autodraw")!!
+        ).build()
+    }
+    val recognizer = remember {
+        DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(model).build())
+    }
+    var modelReady by remember { mutableStateOf(false) }
+
+    fun downloadModel() {
+        RemoteModelManager.getInstance()
+            .download(model, DownloadConditions.Builder().build())
+            .addOnSuccessListener { modelReady = true }
+            .addOnFailureListener { message = "模型下載失敗，請檢查網路" }
+    }
+
+    fun recognize() {
+        if (strokes.isEmpty()) {
+            message = "請先塗鴉"
+            return
+        }
+        if (target == "") {
+            message = "請先點選動物"
+            return
+        }
+        if (!modelReady) {
+            message = "模型下載中，請稍後再按"
+            downloadModel()
+            return
+        }
+
+        // 把筆跡轉成 ML Kit 的 Ink
+        val inkBuilder = Ink.builder()
+        strokes.forEach { stroke ->
+            val strokeBuilder = Ink.Stroke.builder()
+            stroke.forEach { p ->
+                strokeBuilder.addPoint(Ink.Point.create(p.position.x, p.position.y, p.time))
+            }
+            inkBuilder.addStroke(strokeBuilder.build())
+        }
+
+        // 辨識，並比對是否答對
+        recognizer.recognize(inkBuilder.build())
+            .addOnSuccessListener { result ->
+                val answer = result.candidates.firstOrNull()?.text
+                message = when {
+                    answer == null -> "無法辨識，請再試一次"
+                    answer.equals(target, ignoreCase = true) -> "辨識結果: $answer，答對了！"
+                    else -> "辨識結果: $answer，與題目不符！"
+                }
+            }
+            .addOnFailureListener { message = "辨識失敗，請再試一次" }
+    }
+
+    // 程式一開啟就下載模型
+    LaunchedEffect(Unit) { downloadModel() }
+
+
+
+
+
     Row(modifier = modifier.fillMaxSize()) {
         // 左側：標題固定，圖片可上下捲動、可點選
         Column(modifier = Modifier.width(160.dp)) {
@@ -86,7 +160,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                     contentDescription = "fish",
                     modifier = Modifier
                         .size(150.dp)
-                        .clickable { hint = "請畫出 幸福魚 (fish)" }
+                        .clickable { hint = "請畫出 幸福魚 (fish)"; target = "fish" }
                 )
 
                 Image(
@@ -94,7 +168,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                     contentDescription = "sheep",
                     modifier = Modifier
                         .size(150.dp)
-                        .clickable { hint = "請畫出 喜樂羊 (sheep)" }
+                        .clickable { hint = "請畫出 喜樂羊 (sheep)"; target = "sheep" }
                 )
 
                 Image(
@@ -102,7 +176,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                     contentDescription = "dove",
                     modifier = Modifier
                         .size(150.dp)
-                        .clickable { hint = "請畫出 平安鴿 (dove)" }
+                        .clickable { hint = "請畫出 平安鴿 (dove)"; target = "dove" }
                 )
             }
         }
@@ -116,7 +190,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 .padding(end = 20.dp, bottom = 20.dp)
         ) {
             Row {
-                Button(onClick = { }) {
+                Button(onClick = { recognize() }) {
                     Text("辨識")
                 }
 
