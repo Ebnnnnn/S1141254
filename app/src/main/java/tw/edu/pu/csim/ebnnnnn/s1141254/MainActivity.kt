@@ -16,6 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
@@ -46,29 +53,48 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
+
+    var hint by remember { mutableStateOf("上下捲動，點選動物") }   // 加這行
+
     Row(modifier = modifier.fillMaxSize()) {
-        // 左側：你原本的 Column
-        Column(modifier = Modifier.width(150.dp)) {
+        // 左側：標題固定，圖片可上下捲動、可點選
+        Column(modifier = Modifier.width(160.dp)) {
             Text("動物塗鴉 (林淙瑨)")
             Spacer(modifier = Modifier.height(20.dp))
 
-            Text("上下捲動，點選動物")
+            Text(hint)
             Spacer(modifier = Modifier.height(20.dp))
 
-            Image(
-                painter = painterResource(id = R.drawable.fish),
-                contentDescription = "fish",
-                modifier = Modifier.size(150.dp)
-            )
-
-            Image(
-                painter = painterResource(id = R.drawable.sheep),
-                contentDescription = "sheep",
+            // 只有這個 Column 會捲動
+            Column(
                 modifier = Modifier
-                    // 空間不夠時，讓羊超出畫面，而不是被縮小
-                    .wrapContentHeight(Alignment.Top, unbounded = true)
-                    .size(150.dp)
-            )
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.fish),
+                    contentDescription = "fish",
+                    modifier = Modifier
+                        .size(150.dp)
+                        .clickable { hint = "請畫出 幸福魚 (fish)" }
+                )
+
+                Image(
+                    painter = painterResource(id = R.drawable.sheep),
+                    contentDescription = "sheep",
+                    modifier = Modifier
+                        .size(150.dp)
+                        .clickable { hint = "請畫出 喜樂羊 (sheep)" }
+                )
+
+                Image(
+                    painter = painterResource(id = R.drawable.dove),
+                    contentDescription = "dove",
+                    modifier = Modifier
+                        .size(150.dp)
+                        .clickable { hint = "請畫出 平安鴿 (dove)" }
+                )
+            }
         }
         Spacer(modifier = Modifier.width(10.dp))
         // 右側：按鈕、提示文字、畫布
